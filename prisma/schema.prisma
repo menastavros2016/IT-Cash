@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountType {
+  WALLET_VODAFONE_CASH
+  WALLET_ORANGE_CASH
+  WALLET_ETISALAT_CASH
+  WALLET_WE_PAY
+  CASH_DRAWER
+  BANK_ACCOUNT
+  EXPENSE
+  REVENUE
+  RECEIVABLE
+  PAYABLE
+  SUSPENSE
+  CUSTOMER_TRANSACTIONS
+}
+
+enum NotificationType {
+  WALLET_LIMIT_DAILY
+  WALLET_LIMIT_MONTHLY
+  WALLET_LOW_BALANCE
+  CUSTOMER_CREDIT_LIMIT
+  CUSTOMER_DAILY_LIMIT
+  CUSTOMER_MONTHLY_LIMIT
+  SYSTEM_ANNOUNCEMENT
+  SUSPICIOUS_ACTIVITY
+}
+
+enum EntryType {
+  DEBIT
+  CREDIT
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  DISPUTED
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users          User[]
+  roles          Role[]
+  accounts       Account[]
+  transactions   Transaction[]
+  shifts         Shift[]
+  customers      Customer[]
+  customerPhones CustomerPhone[]
+  notifications  Notification[]
+  smsLogs        SmsLog[]
+  fraudAlerts    FraudAlert[]
+  reconciliations Reconciliation[]
+  settings       Setting[]
+  devices        Device[]
+  subscription   Subscription?
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  tenantId  String   @unique
+  plan      String   // TRIAL, MONTHLY, QUARTERLY, SEMI_ANNUAL, ANNUAL
+  startDate DateTime @default(now())
+  endDate   DateTime
+  status    String   @default("ACTIVE") // ACTIVE, EXPIRED, CANCELLED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  permissions Json
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  users  User[]
+
+  @@unique([tenantId, name])
+}
+
+model User {
+  id           String   @id @default(uuid())
+  tenantId     String
+  email        String   @unique
+  passwordHash String
+  name         String
+  roleId       String
+  isActive     Boolean  @default(true)
+  isSuperAdmin Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant        Tenant          @relation(fields: [tenantId], references: [id])
+  role          Role            @relation(fields: [roleId], references: [id])
+  shifts        Shift[]
+  notifications Notification[]
+
+  @@unique([tenantId, email])
+}
+
+model Account {
+  id          String       @id @default(uuid())
+  tenantId    String
+  name        String
+  type        AccountType
+  code        String
+  walletId    String?
+  imageUrl    String?
+  color       String?
+  minBalance  Decimal?     @db.Decimal(15, 2)
+  maxBalance  Decimal?     @db.Decimal(15, 2)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  tenant          Tenant          @relation(fields: [tenantId], references: [id])
+  ledgerEntries   LedgerEntry[]
+  reconciliations Reconciliation[]
+
+  @@unique([tenantId, code])
+}
+
+model Transaction {
+  id              String             @id @default(uuid())
+  tenantId        String
+  reference       String             @unique
+  description     String?
+  status          TransactionStatus  @default(COMPLETED)
+  transactionDate DateTime           @default(now())
+  createdById     String?
+  customerId      String?
+  shiftId         String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
+  entries     LedgerEntry[]
+  fraudAlerts FraudAlert[]
+  shift       Shift?        @relation(fields: [shiftId], references: [id])
+  customer    Customer?     @relation(fields: [customerId], references: [id])
+}
+
+model LedgerEntry {
+  id            String    @id @default(uuid())
+  transactionId String
+  accountId     String
+  entryType     EntryType
+  amount        Decimal   @db.Decimal(15, 2)
+  description   String?
+  createdAt     DateTime  @default(now())
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  account     Account     @relation(fields: [accountId], references: [id])
+}
+
+model Shift {
+  id             String       @id @default(uuid())
+  tenantId       String
+  userId         String
+  openedAt       DateTime     @default(now())
+  closedAt       DateTime?
+  openingBalance Decimal      @db.Decimal(15, 2)
+  closingBalance Decimal?     @db.Decimal(15, 2)
+  status         ShiftStatus  @default(OPEN)
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  user         User          @relation(fields: [userId], references: [id])
+  transactions Transaction[]
+}
+
+model Customer {
+  id              String       @id @default(uuid())
+  tenantId        String
+  name            String
+  balance         Decimal      @default(0) @db.Decimal(15, 2)
+  creditLimit     Decimal      @default(0) @db.Decimal(15, 2)
+  dailyLimit      Decimal      @default(0) @db.Decimal(15, 2)
+  monthlyLimit    Decimal      @default(0) @db.Decimal(15, 2)
+  dailyUsed       Decimal      @default(0) @db.Decimal(15, 2)
+  monthlyUsed     Decimal      @default(0) @db.Decimal(15, 2)
+  lastDailyReset  DateTime     @default(now())
+  lastMonthlyReset DateTime    @default(now())
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tenant       Tenant          @relation(fields: [tenantId], references: [id])
+  phones       CustomerPhone[]
+  transactions Transaction[]
+}
+
+model CustomerPhone {
+  id         String   @id @default(uuid())
+  tenantId   String
+  customerId String
+  phone      String
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, phone])
+  @@index([customerId])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  tenantId  String
+  userId    String?
+  type      NotificationType
+  title     String
+  body      String?
+  linkUrl   String?
+  metadata  Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User?  @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, userId, isRead])
+  @@index([tenantId, createdAt])
+}
+
+model SmsLog {
+  id            String   @id @default(uuid())
+  tenantId      String
+  rawMessage    String
+  sender        String?
+  receivedAt    DateTime @default(now())
+  parsed        Boolean  @default(false)
+  accountId     String?
+  amount        Decimal? @db.Decimal(15, 2)
+  transactionId String?
+  error         String?
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model FraudAlert {
+  id            String   @id @default(uuid())
+  tenantId      String
+  transactionId String
+  ruleName      String
+  severity      String   @default("LOW")
+  description   String?
+  resolved      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  resolvedAt    DateTime?
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+}
+
+model Reconciliation {
+  id              String   @id @default(uuid())
+  tenantId        String
+  accountId       String
+  expectedBalance Decimal  @db.Decimal(15, 2)
+  actualBalance   Decimal  @db.Decimal(15, 2)
+  difference      Decimal  @db.Decimal(15, 2)
+  reconciledAt    DateTime @default(now())
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  account Account @relation(fields: [accountId], references: [id])
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  tenantId  String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key])
+}
+
+model Device {
+  id         String   @id @default(uuid())
+  tenantId   String
+  name       String
+  deviceId   String   @unique
+  lastSeenAt DateTime @default(now())
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}

@@ -1,0 +1,11 @@
+[31m[Nest] 8768  - [39m٠١‏/٠٧‏/٢٠٢٦، ١١:٢٣:٠٥ ص [31m  ERROR[39m [38;5;3m[ExceptionsHandler] [39mTypeError: Cannot read properties of undefined (reading 'role')
+    at RolesGuard.canActivate [90m(D:\Stavros\IT-Cash\[39mdist\src\common\roles.guard.js:29:42[90m)[39m
+    at GuardsConsumer.tryActivate [90m(D:\Stavros\IT-Cash\[39mnode_modules\[4m@nestjs\core[24m\guards\guards-consumer.js:15:34[90m)[39m
+    at canActivateFn [90m(D:\Stavros\IT-Cash\[39mnode_modules\[4m@nestjs\core[24m\router\router-execution-context.js:138:59[90m)[39m
+    at [90mD:\Stavros\IT-Cash\[39mnode_modules\[4m@nestjs\core[24m\router\router-execution-context.js:42:37
+    at [90mD:\Stavros\IT-Cash\[39mnode_modules\[4m@nestjs\core[24m\router\router-proxy.js:9:23
+    at Layer.handleRequest [90m(D:\Stavros\IT-Cash\[39mnode_modules\[4mrouter[24m\lib\layer.js:152:17[90m)[39m
+    at next [90m(D:\Stavros\IT-Cash\[39mnode_modules\[4mrouter[24m\lib\route.js:157:13[90m)[39m
+    at Route.dispatch [90m(D:\Stavros\IT-Cash\[39mnode_modules\[4mrouter[24m\lib\route.js:117:3[90m)[39m
+    at handle [90m(D:\Stavros\IT-Cash\[39mnode_modules\[4mrouter[24m\index.js:435:11[90m)[39m
+    at Layer.handleRequest [90m(D:\Stavros\IT-Cash\[39mnode_modules\[4mrouter[24m\lib\layer.js:152:17[90m)[39m
